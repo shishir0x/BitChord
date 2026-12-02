@@ -107,7 +107,7 @@ fun SongActionsMenu(
     likeStatus: LikeStatus,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onStartRadio: () -> Unit,
+    onStartRadio: (() -> Unit)? = null,
     onDownload: () -> Unit,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
@@ -317,12 +317,14 @@ fun SongActionsMenu(
         // ride in this group rather than one of their own because for a
         // device file they can all be absent, and a group may not be empty.
         if (startsGroup()) IosMenuSeparator()
-        ActionRow(
-            icon = SfIcons.Radio,
-            label = stringResource(R.string.start_radio),
-            accent = palette.accent,
-            onClick = onStartRadio,
-        )
+        onStartRadio?.let { startRadioAction ->
+            ActionRow(
+                icon = SfIcons.Radio,
+                label = stringResource(R.string.start_radio),
+                accent = palette.accent,
+                onClick = startRadioAction,
+            )
+        }
         if (!fromQueue) {
             ActionRow(
                 icon = SfIcons.PlayNext,

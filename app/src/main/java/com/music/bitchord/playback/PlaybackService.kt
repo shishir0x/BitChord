@@ -2334,17 +2334,9 @@ class PlaybackService : MediaLibraryService() {
         return listOfNotNull(favorite, shuffle)
     }
 
-    /** Adds Radio/Revert for controllers with room for them, e.g. Android Auto. */
+    /** Adds Revert for controllers with room for them, e.g. Android Auto. */
     private fun carButtons(): List<CommandButton> {
         val current = player?.currentMediaItem?.toSong()
-        val station = current
-            ?.takeIf { it.canStartStation() }
-            ?.let {
-                CommandButton.Builder(CommandButton.ICON_RADIO)
-                    .setSessionCommand(startStationCommand)
-                    .setDisplayName(getString(R.string.start_radio))
-                    .build()
-            }
         val revert = current
             ?.takeIf {
                 it.hasYouTubeOriginal() &&
@@ -2357,7 +2349,7 @@ class PlaybackService : MediaLibraryService() {
                     .setDisplayName(getString(R.string.revert_to_original))
                     .build()
             }
-        return notificationButtons() + listOfNotNull(station, revert)
+        return notificationButtons() + listOfNotNull(revert)
     }
 
     /** Android Auto / Automotive controllers currently connected to the session. */
@@ -9534,7 +9526,6 @@ class PlaybackService : MediaLibraryService() {
                 .add(clearBoundedContextCommand)
                 .add(autoplayCommand)
                 .add(shuffleCommand)
-                .add(startStationCommand)
                 .add(revertToOriginalCommand)
                 .add(swapToVersionCommand)
                 .add(beginRadioQueueCommand)
@@ -9617,7 +9608,7 @@ class PlaybackService : MediaLibraryService() {
                 ACTION_CLEAR_BOUNDED_CONTEXT -> clearBoundedContext()
                 ACTION_TOGGLE_AUTOPLAY -> toggleAutoplayFromNotification()
                 ACTION_TOGGLE_SHUFFLE -> toggleShuffleFromSession()
-                ACTION_START_STATION -> startStationFromSession()
+                ACTION_START_STATION -> Unit
                 ACTION_REVERT_TO_ORIGINAL -> revertCurrentToOriginal()
                 ACTION_SWAP_TO_VERSION -> swapCurrentToVersion(args)
                 ACTION_BEGIN_RADIO_QUEUE -> beginRadioQueue()

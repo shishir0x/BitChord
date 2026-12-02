@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,9 +50,6 @@ import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.SleepTimer
-import com.music.bitchord.playback.beginRadioQueue
-import com.music.bitchord.playback.commitRadioQueue
-import com.music.bitchord.playback.playSongs
 import com.music.bitchord.playback.toMediaItem
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
@@ -174,17 +170,6 @@ fun TvSongActionMenuDialog(
             }
             item {
                 TvListRow(
-                    title = "Start Station",
-                    trailingIcon = Icons.Rounded.Radio,
-                    onClick = {
-                        val controller = mediaController
-                        if (controller != null) scope.launch { controller.startStation(song) }
-                        onDismiss()
-                    },
-                )
-            }
-            item {
-                TvListRow(
                     title = if (isLiked) "Unlove" else "Love",
                     trailingIcon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     onClick = {
@@ -252,27 +237,6 @@ fun TvSongActionMenuDialog(
 }
 
 private enum class SongSheet { Actions, Playlist, Sleep, Equalizer }
-
-/**
- * A station seeded from [song], as the phone builds one: YouTube's radio for
- * it, with the song itself first. If it's already the one playing, it keeps
- * playing and only the rest of the queue is replaced.
- */
-private suspend fun MediaController.startStation(song: Song) {
-    val related = YtMusicRepository.radio(song.videoId).getOrNull()
-        ?.filterNot { it.videoId == song.videoId }
-        ?: return
-    beginRadioQueue()
-    val index = currentMediaItemIndex
-    if (index >= 0 && currentMediaItem?.mediaId == song.videoId) {
-        if (index + 1 < mediaItemCount) removeMediaItems(index + 1, mediaItemCount)
-        if (index > 0) removeMediaItems(0, index)
-        addMediaItems(1, related.map { it.toMediaItem() })
-    } else {
-        playSongs(listOf(song) + related, 0)
-    }
-    commitRadioQueue()
-}
 
 /** Picks one of the account's playlists for the song, or names a new one for it. */
 @Composable

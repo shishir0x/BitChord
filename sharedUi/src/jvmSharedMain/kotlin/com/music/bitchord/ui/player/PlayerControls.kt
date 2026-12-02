@@ -164,8 +164,6 @@ private const val AUTOPLAY_TAP_WINDOW_MS = 700L
 internal fun playbackOriginText(song: Song, playedBy: String?): String =
     playedBy?.let {
         stringResource(Res.string.played_by, it)
-    } ?: song.radioName?.let {
-        stringResource(Res.string.playing_radio, it)
     } ?: stringResource(
         Res.string.playing_from,
         song.playbackSource ?: song.albumName ?: stringResource(Res.string.queue),

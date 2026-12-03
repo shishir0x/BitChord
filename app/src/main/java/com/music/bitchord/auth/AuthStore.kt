@@ -2,6 +2,12 @@ package com.music.bitchord.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Encrypted-at-rest storage for credentials.
@@ -267,6 +273,102 @@ class AuthStore(context: Context) {
                 val value = entry.substringAfter('=', "").trim()
                 name in API_SID_NAMES && value.isNotEmpty()
             }
+
+        /**
+         * Parses user-supplied cookies in raw HTTP `Cookie` header format,
+         * JSON (array of `{name, value}` objects or key-value map), or
+         * Netscape `cookies.txt` format into a normalized `name=value; ...`
+         * header string. Returns `null` if no valid API SID cookie is found.
+         */
+        fun parseCookieInput(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return null
+
+            val normalized = when {
+                trimmed.startsWith("[") || trimmed.startsWith("{") -> parseJsonCookies(trimmed)
+                looksLikeNetscape(trimmed) -> parseNetscapeCookies(trimmed)
+                else -> normalizeRawHeader(trimmed)
+            }?.takeIf { it.isNotBlank() } ?: return null
+
+            return normalized.takeIf(::hasApiSid)
+        }
+
+        private fun parseJsonCookies(raw: String): String? = runCatching {
+            val element = Json.parseToJsonElement(raw)
+            val pairs = LinkedHashMap<String, String>()
+            when (element) {
+                is JsonArray -> {
+                    for (item in element) {
+                        val obj = item as? JsonObject ?: continue
+                        val name = (obj["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        val value = (obj["value"] as? JsonPrimitive)?.contentOrNull ?: continue
+                        if (name.isEmpty()) continue
+                        val domain = (obj["domain"] as? JsonPrimitive)?.contentOrNull?.lowercase()
+                        if (domain == null || domain.contains("youtube") || domain.contains("google")) {
+                            pairs[name] = value
+                        }
+                    }
+                }
+                is JsonObject -> {
+                    for ((key, v) in element) {
+                        val value = (v as? JsonPrimitive)?.contentOrNull ?: continue
+                        val name = key.trim()
+                        if (name.isNotEmpty()) pairs[name] = value
+                    }
+                }
+                else -> return null
+            }
+            pairs.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+        }.getOrNull()
+
+        private fun looksLikeNetscape(raw: String): Boolean {
+            if (raw.contains("# Netscape HTTP Cookie File", ignoreCase = true) ||
+                raw.contains("# HTTP Cookie File", ignoreCase = true)
+            ) {
+                return true
+            }
+            return raw.lineSequence().any { line ->
+                val clean = line.trim().removePrefix("#HttpOnly_")
+                !clean.startsWith("#") && clean.split('\t').size >= 7
+            }
+        }
+
+        private fun parseNetscapeCookies(raw: String): String {
+            val pairs = LinkedHashMap<String, String>()
+            for (line in raw.lineSequence()) {
+                val stripped = line.trim()
+                if (stripped.isEmpty()) continue
+                val clean = if (stripped.startsWith("#HttpOnly_", ignoreCase = true)) {
+                    stripped.substring("#HttpOnly_".length)
+                } else {
+                    stripped
+                }
+                if (clean.startsWith("#")) continue
+                val parts = clean.split('\t')
+                if (parts.size < 7) continue
+                val domain = parts[0].lowercase()
+                val name = parts[5].trim()
+                val value = parts[6].trim()
+                if (name.isEmpty()) continue
+                if (domain.contains("youtube") || domain.contains("google") || domain.isEmpty()) {
+                    pairs[name] = value
+                }
+            }
+            return pairs.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+        }
+
+        private fun normalizeRawHeader(raw: String): String {
+            val withoutPrefix = raw.replaceFirst(Regex("(?i)^cookie:\\s*"), "")
+            val pairs = LinkedHashMap<String, String>()
+            for (chunk in withoutPrefix.split(';', '\n', '\r')) {
+                val entry = chunk.trim()
+                if (entry.isEmpty() || !entry.contains('=')) continue
+                val name = entry.substringBefore('=').trim()
+                val value = entry.substringAfter('=').trim()
+                if (name.isNotEmpty()) pairs[name] = value
+            }
+            return pairs.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+        }
 
         private val API_SID_NAMES =
             setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")

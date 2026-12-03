@@ -43,19 +43,19 @@ class AppNavigatorTest {
     }
 
     @Test
-    fun backUnwindsAPlaylistOpenedFromSpotifyUnderSettings() {
+    fun backUnwindsAPlaylistOpenedFromSourcesUnderSettings() {
         navigator.push(AppRoute.Settings)
         navigator.push(AppRoute.AccountScrobbling)
-        navigator.push(AppRoute.Spotify)
-        releases += "spotify:playlist"
+        navigator.push(AppRoute.Sources)
+        releases += "source:playlist"
         releases += "artist"
         assertNull(navigator.visibleEntry())
 
         assertTrue(navigator.pop())
-        assertEquals(listOf("spotify:playlist"), releases)
+        assertEquals(listOf("source:playlist"), releases)
         assertNull(navigator.visibleRoute())
         assertTrue(navigator.pop())
-        assertEquals(AppRoute.Spotify, navigator.visibleRoute())
+        assertEquals(AppRoute.Sources, navigator.visibleRoute())
         assertTrue(navigator.pop())
         assertEquals(AppRoute.AccountScrobbling, navigator.visibleRoute())
         assertTrue(navigator.pop())

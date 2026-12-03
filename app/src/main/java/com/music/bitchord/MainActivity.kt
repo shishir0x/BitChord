@@ -5289,9 +5289,9 @@ private fun BitChordApp(
                         if (mode == WebSessionMode.SIGN_IN) {
                             var showCookieDialog by remember { mutableStateOf(false) }
                             var cookieInput by remember { mutableStateOf("") }
-                            var cookieInvalid by remember { mutableStateOf(false) }
+                            var cookieError by remember { mutableStateOf<String?>(null) }
                             TextButton(onClick = {
-                                cookieInvalid = false
+                                cookieError = null
                                 showCookieDialog = true
                             }) {
                                 Text("Cookies")
@@ -5303,7 +5303,7 @@ private fun BitChordApp(
                                     text = {
                                         Column {
                                             Text(
-                                                text = "Paste your music.youtube.com Cookie header (must include SAPISID).",
+                                                text = "Paste raw Cookie header, JSON, or Netscape cookies.txt from music.youtube.com.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -5312,17 +5312,17 @@ private fun BitChordApp(
                                                 value = cookieInput,
                                                 onValueChange = {
                                                     cookieInput = it
-                                                    cookieInvalid = false
+                                                    cookieError = null
                                                 },
-                                                label = { Text("Cookie") },
-                                                isError = cookieInvalid,
-                                                maxLines = 4,
+                                                label = { Text("Cookies") },
+                                                isError = cookieError != null,
+                                                maxLines = 5,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
-                                            if (cookieInvalid) {
+                                            cookieError?.let { errorMsg ->
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
-                                                    text = "Invalid cookie: missing SAPISID.",
+                                                    text = errorMsg,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.error,
                                                 )
@@ -5331,15 +5331,15 @@ private fun BitChordApp(
                                     },
                                     confirmButton = {
                                         TextButton(onClick = {
-                                            val trimmed = cookieInput.trim()
-                                            if (!AuthStore.hasApiSid(trimmed)) {
-                                                cookieInvalid = true
+                                            val normalizedCookie = AuthStore.parseCookieInput(cookieInput)
+                                            if (normalizedCookie == null) {
+                                                cookieError = "Could not find SAPISID / __Secure-3PAPISID in cookies."
                                                 return@TextButton
                                             }
                                             confirmingProfile = true
                                             viewModel.onWebSession(
                                                 CapturedSession(
-                                                    cookie = trimmed,
+                                                    cookie = normalizedCookie,
                                                     dataSyncId = null,
                                                     pageId = null,
                                                     authUser = null,
@@ -5356,7 +5356,7 @@ private fun BitChordApp(
                                                     navigator.clear()
                                                     selectedTab = TAB_HOME
                                                 } else {
-                                                    cookieInvalid = true
+                                                    cookieError = "YouTube Music rejected these cookies or network failed."
                                                 }
                                             }
                                         }, enabled = !confirmingProfile) {

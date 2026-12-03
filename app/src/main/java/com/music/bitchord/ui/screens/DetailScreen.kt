@@ -946,12 +946,20 @@ private fun ReleaseHeader(
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+    val hideSleeve = page.browseId == "local:all"
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             // Clear of the floating bar, which only a full-bleed sleeve runs under.
-            .padding(top = if (bleed) 0.dp else topBarContentPadding(), bottom = 18.dp),
+            .padding(
+                top = when {
+                    bleed -> 0.dp
+                    hideSleeve -> topBarContentPadding() + 8.dp
+                    else -> topBarContentPadding()
+                },
+                bottom = 18.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (bleed) {
@@ -1014,7 +1022,7 @@ private fun ReleaseHeader(
                     )
                 }
             }
-        } else Box(
+        } else if (!hideSleeve) Box(
             Modifier
                 .size(sleeveSize)
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
@@ -1053,7 +1061,7 @@ private fun ReleaseHeader(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        if (!hideSleeve) Spacer(Modifier.height(20.dp))
         Text(
             text = page.title,
             style = MaterialTheme.typography.headlineMedium,

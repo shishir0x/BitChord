@@ -3897,7 +3897,20 @@ private fun BitChordApp(
                 // routes and release pages alike — goes with it.
                 val onTabSelected: (Int) -> Unit = { index ->
                     navigator.clear()
+                    viewModel.clearDetail()
                     selectedTab = index
+
+                    if (index == TAB_LIBRARY) {
+                        if (!LocalMediaRepository.hasStoragePermission(context)) {
+                            mediaPermissionLauncher.launch(mediaPermission)
+                        }
+                        viewModel.openDetail(
+                            browseId = "local:all",
+                            title = context.getString(R.string.local_music),
+                            subtitle = context.getString(R.string.audio_files_on_device),
+                            thumbnailUrl = null,
+                        )
+                    }
 
                     // Every search tab tap resets the field, focuses it, and opens
                     // the keyboard through SearchScreen's focus request.

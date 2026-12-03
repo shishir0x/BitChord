@@ -98,25 +98,25 @@ class AppNavigatorTest {
     @Test
     fun pushAllStartsFromWhicheverRouteIsShowing() {
         navigator.push(AppRoute.Settings)
-        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-        assertEquals(listOf(AppRoute.Settings, AppRoute.ListenTogether), navigator.entries.map { it.route })
-        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+        navigator.pushAll(AppRoute.Settings, AppRoute.Sources)
+        assertEquals(listOf(AppRoute.Settings, AppRoute.Sources), navigator.entries.map { it.route })
+        navigator.pushAll(AppRoute.Settings, AppRoute.Sources)
         assertEquals(2, navigator.entries.size)
     }
 
     @Test
     fun clearAndResetLeaveNothingBehind() {
-        navigator.push(AppRoute.Spotify)
-        releases += "spotify:playlist"
+        navigator.push(AppRoute.Equalizer)
+        releases += "equalizer:preset"
         navigator.clear()
         assertTrue(navigator.entries.isEmpty())
         assertTrue(releases.isEmpty())
         assertFalse(navigator.pop())
 
         releases += "album"
-        navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
+        navigator.reset(AppRoute.Settings, AppRoute.Sources)
         assertTrue(releases.isEmpty())
-        assertEquals(AppRoute.ListenTogether, navigator.visibleRoute())
+        assertEquals(AppRoute.Sources, navigator.visibleRoute())
     }
 
     @Test

@@ -223,7 +223,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "bitchord-smart-analysis").apply {
             isDaemon = true
-            priority = Thread.NORM_PRIORITY
+            priority = Thread.MIN_PRIORITY + 1
         }
     }
 
@@ -403,7 +403,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                     if (AppSettings.automixPerformanceMode.value == AutomixPerformanceMode.EFFICIENT) {
                         Process.THREAD_PRIORITY_BACKGROUND
                     } else {
-                        Process.THREAD_PRIORITY_DEFAULT
+                        Process.THREAD_PRIORITY_LESS_FAVORABLE
                     },
                 )
                 // [restoreOnce] queues onto this same single-threaded executor,

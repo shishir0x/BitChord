@@ -285,9 +285,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                     .maxSizeBytes(100L * 1024 * 1024)
                     .build()
             }
-            // Covers arriving with a hard cut read as the list flickering as
-            // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(4))
+            .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
+            .crossfade(100)
             .allowHardware(!emulatedGpu)
             .build()
 

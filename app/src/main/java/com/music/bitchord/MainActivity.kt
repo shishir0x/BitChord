@@ -93,6 +93,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -2563,7 +2564,7 @@ private fun BitChordApp(
                     targetState = when {
                         visibleEntry != null -> AppDestination.Route(visibleEntry)
                         detail != null -> AppDestination.Release(detail.browseId)
-                        else -> AppDestination.Tab(selectedTab)
+                        else -> AppDestination.Tab(0)
                     },
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
@@ -2603,7 +2604,7 @@ private fun BitChordApp(
                         }
                     },
                     modifier = Modifier
-                        .hazeSource(hazeState)
+                        .then(if (!reduceDynamicBlur) Modifier.hazeSource(hazeState) else Modifier)
                         .then(
                             if (glassActive) {
                                 Modifier
@@ -3016,8 +3017,25 @@ private fun BitChordApp(
                                     null
                                 },
                             )
-                        } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                            TAB_HOME -> HomeScreen(
+                        } else {
+                            var visitedTabs by remember { mutableStateOf(setOf(selectedTab)) }
+                            LaunchedEffect(selectedTab) {
+                                if (selectedTab !in visitedTabs) visitedTabs = visitedTabs + selectedTab
+                            }
+                            Box(Modifier.fillMaxSize()) {
+                                if (TAB_HOME in visitedTabs) {
+                                    val active = selectedTab == TAB_HOME
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .layout { measurable, constraints ->
+                                                if (!active) layout(0, 0) {} else {
+                                                    val p = measurable.measure(constraints)
+                                                    layout(p.width, p.height) { p.place(0, 0) }
+                                                }
+                                            },
+                                    ) {
+                                        HomeScreen(
                                 state = visibleHomeState,
                                 listState = homeListState,
                                 currentSong = player.song,
@@ -3061,7 +3079,7 @@ private fun BitChordApp(
                                 onMoodClick = playMood.takeUnless { hideHomeMoods },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
-                                artworkMotion = artworkMotion,
+                                artworkMotion = artworkMotion && active && !coveredByPlayer,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3076,7 +3094,21 @@ private fun BitChordApp(
                                     }
                                 },
                             )
-                            TAB_SEARCH -> SearchScreen(
+                                    }
+                                }
+                                if (TAB_SEARCH in visitedTabs) {
+                                    val active = selectedTab == TAB_SEARCH
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .layout { measurable, constraints ->
+                                                if (!active) layout(0, 0) {} else {
+                                                    val p = measurable.measure(constraints)
+                                                    layout(p.width, p.height) { p.place(0, 0) }
+                                                }
+                                            },
+                                    ) {
+                                        SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
                                 filter = filter,
@@ -3236,7 +3268,21 @@ private fun BitChordApp(
                                     )
                                 },
                             )
-                            else -> LibraryScreen(
+                                    }
+                                }
+                                if (TAB_LIBRARY in visitedTabs) {
+                                    val active = selectedTab == TAB_LIBRARY
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .layout { measurable, constraints ->
+                                                if (!active) layout(0, 0) {} else {
+                                                    val p = measurable.measure(constraints)
+                                                    layout(p.width, p.height) { p.place(0, 0) }
+                                                }
+                                            },
+                                    ) {
+                                        LibraryScreen(
                                 signedIn = signedIn,
                                 state = libraryState,
                                 listState = libraryListState,
@@ -3257,6 +3303,9 @@ private fun BitChordApp(
                                 links = libraryLinks(),
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
                             )
+                                    }
+                                }
+                            }
                         }
                     }
                     // A pushed page keeps its saved state — a scroll position,

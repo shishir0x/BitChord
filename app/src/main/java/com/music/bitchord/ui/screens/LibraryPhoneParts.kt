@@ -36,9 +36,6 @@ import com.music.bitchord.ui.replay.ReplayStoryPage
  */
 @Composable
 fun libraryLinks(): List<LibraryLink> {
-    val webdavConfigured by AppSettings.webdavUrl.collectAsStateWithLifecycle()
-    val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-    val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
         item = ShelfItem(
@@ -68,17 +65,6 @@ fun libraryLinks(): List<LibraryLink> {
             stringResource(R.string.cached_songs_subtitle),
             CACHE_FOLDER_BROWSE_ID,
         ).takeIf { showCacheFolder },
-        // Only once set up in Sources; unconfigured, they'd just be dead ends.
-        link(
-            stringResource(R.string.webdav),
-            stringResource(R.string.webdav_subtitle),
-            com.music.bitchord.data.webdav.WebDavConfig.BROWSE_ID,
-        ).takeIf { webdavConfigured.isNotBlank() },
-        link(
-            stringResource(R.string.smb),
-            stringResource(R.string.smb_subtitle),
-            com.music.bitchord.data.smb.SmbConfig.BROWSE_ID,
-        ).takeIf { smbHost.isNotBlank() && smbShare.isNotBlank() },
     )
 }
 
@@ -117,8 +103,6 @@ fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
-    com.music.bitchord.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
-    com.music.bitchord.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null
 }
 

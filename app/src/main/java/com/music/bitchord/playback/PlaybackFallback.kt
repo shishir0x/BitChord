@@ -16,12 +16,7 @@ import androidx.media3.common.MediaItem
 internal object PlaybackFallback {
 
     /** Whether [uri] is currently allowed to resolve to something above YouTube. */
-    fun isAlternative(uri: String, substitutedYouTube: Boolean): Boolean {
-        if (parameter(uri, DIRECT_YOUTUBE_PARAMETER) == "1") return false
-        if (uri.substringBefore('?').substringBefore('#') == "bitchord://source") return true
-        val rendition = parameter(uri, QualityUpgrade.MARKER)
-        return substitutedYouTube || rendition == "hifi" || rendition?.startsWith("hifi-") == true
-    }
+    fun isAlternative(uri: String, substitutedYouTube: Boolean): Boolean = false
 
     /**
      * Marks a source-backed item as a direct YouTube fallback while preserving
@@ -39,14 +34,14 @@ internal object PlaybackFallback {
                 .filter { part ->
                     val key = part.substringBefore('=')
                     key != DIRECT_YOUTUBE_PARAMETER &&
-                        key != QualityUpgrade.MARKER &&
+                        key != "bcr" &&
                         key != MANIFEST_REOPEN_PARAMETER
                 }
                 .filter { it.isNotBlank() }
         } else {
             emptyList()
         }
-        val params = kept + "$DIRECT_YOUTUBE_PARAMETER=1" + "${QualityUpgrade.MARKER}=original"
+        val params = kept + "$DIRECT_YOUTUBE_PARAMETER=1" + "bcr=original"
         return "$base?${params.joinToString("&")}$fragment"
     }
 

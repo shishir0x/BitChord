@@ -31,8 +31,6 @@ import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.sources.SourceRegistry
-import com.music.bitchord.data.sources.TrackMatcher
 import java.util.concurrent.ConcurrentHashMap
 import com.music.bitchord.data.DebugLog as Log
 import androidx.media3.effect.BitmapOverlay
@@ -306,22 +304,19 @@ private suspend fun youTubeIdOf(song: Song): String? {
     val key = song.videoId
     if (key.isBlank()) return null
     val local = key.startsWith("content://") || key.startsWith("file://")
-    if (!local && SourceRegistry.parseTrackKey(key) == null) return key
+    if (!local) return key
     youTubeMatches[key]?.let { return it }
-    val target = TrackMatcher.targetOf(song).copy(isVideo = false)
-    if (target.title.isBlank()) return null
+    if (song.title.isBlank()) return null
+    val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")
     return withContext(Dispatchers.IO) {
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = runCatching { YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() }
-                .getOrNull()
-                ?.filterIsInstance<SearchResult.Track>()
-                ?.map { it.song }
-                .orEmpty()
-            val match = TrackMatcher.best(candidates, target) ?: continue
-            youTubeMatches[key] = match.videoId
-            return@withContext match.videoId
-        }
-        null
+        val candidates = runCatching { YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull() }
+            .getOrNull()
+            ?.filterIsInstance<SearchResult.Track>()
+            ?.map { it.song }
+            .orEmpty()
+        val match = candidates.firstOrNull() ?: return@withContext null
+        youTubeMatches[key] = match.videoId
+        match.videoId
     }
 }
 

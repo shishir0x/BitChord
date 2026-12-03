@@ -11,7 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.canvas.ArtistSignatureRepository
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.AddonEditorAlert
+import com.music.bitchord.ui.components.TextValueAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
@@ -61,23 +61,17 @@ fun SignatureApiEditor(hazeState: HazeState, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    AddonEditorAlert(
+    TextValueAlert(
         hazeState = hazeState,
         title = stringResource(R.string.artist_signatures_url),
-        description = stringResource(R.string.artist_signatures_subtitle),
-        urlValue = input,
-        // A result describes the address it was run against, so editing the
-        // address clears it.
-        onUrlChange = {
+        message = stringResource(R.string.artist_signatures_subtitle),
+        placeholder = stringResource(R.string.artist_signatures_url_hint),
+        value = input,
+        onValueChange = {
             input = it
             status = null
         },
-        urlPlaceholder = stringResource(R.string.artist_signatures_url_hint),
-        status = status?.first,
-        statusIsGood = status?.second == true,
-        testing = busy,
-        canSubmit = input.isNotBlank(),
-        onTest = { test {} },
+        saveEnabled = input.isNotBlank() && !busy,
         onSave = {
             test {
                 AppSettings.setSignatureApiUrl(AppSettings.normalizeSignatureApiUrl(input))
@@ -86,7 +80,6 @@ fun SignatureApiEditor(hazeState: HazeState, onDismiss: () -> Unit) {
             }
         },
         onRemove = remove.takeIf { stored.isNotBlank() },
-        removeLabel = stringResource(R.string.remove),
         onDismiss = onDismiss,
     )
 }

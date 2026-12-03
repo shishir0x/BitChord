@@ -5,6 +5,7 @@ import com.music.bitchord.data.DebugLog as Log
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -15,8 +16,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import com.music.bitchord.data.model.LikeStatus
@@ -115,23 +118,41 @@ object Innertube {
 
     private const val TAG = "BitChord"
 
-    /** Session cookie captured by the login WebView; null = browse as guest. */
-    var cookie: String? = null
+    private val cookieLock = Any()
+
+    /** Called when Google rotates session cookies via `Set-Cookie` headers. */
+    @Volatile
+    var onCookieUpdated: ((String) -> Unit)? = null
+
+    /**
+     * Session cookie captured by the login WebView; null = browse as guest.
+     *
+     * Assigning a new session here resets [scope], [visitorData], and
+     * [channelOverride]. In-place cookie rotation goes through [mergeSetCookies]
+     * so the active channel selection and session scope stay intact.
+     */
+    @Volatile
+    private var cookieBacking: String? = null
+
+    var cookie: String?
+        get() = cookieBacking
         set(value) {
-            if (field != value) {
-                // Both belong to the session that just left. A scope kept across
-                // a sign-in would credit the new account's plays to the old one,
-                // and a visitor id minted under the old session is not bound to
-                // the new one — see [SessionScope] and [visitorData].
-                scope = null
-                visitorData = null
-                visitorDataIsSessionBound = false
-                // The chosen channel belonged to the account that just left.
-                // A `dataSyncId` from one login sent under another's cookie is
-                // answered with 401 on every request, so it goes with it.
-                channelOverride = null
+            synchronized(cookieLock) {
+                if (cookieBacking != value) {
+                    // Both belong to the session that just left. A scope kept across
+                    // a sign-in would credit the new account's plays to the old one,
+                    // and a visitor id minted under the old session is not bound to
+                    // the new one — see [SessionScope] and [visitorData].
+                    scope = null
+                    visitorData = null
+                    visitorDataIsSessionBound = false
+                    // The chosen channel belonged to the account that just left.
+                    // A `dataSyncId` from one login sent under another's cookie is
+                    // answered with 401 on every request, so it goes with it.
+                    channelOverride = null
+                }
+                cookieBacking = value
             }
-            field = value
         }
 
     /**
@@ -427,12 +448,14 @@ object Innertube {
      * which is the same as not having asked.
      */
     private suspend fun fetchSessionScope(session: String): SessionScope? {
-        val html = client.get("$MUSIC_ORIGIN/") {
+        val httpResponse = client.get("$MUSIC_ORIGIN/") {
             header("User-Agent", WEB_USER_AGENT)
             header("Accept-Language", acceptLanguageHeader)
             header("Cookie", session)
             sapisidFrom(session)?.let { header("Authorization", sapisidHash(it)) }
-        }.bodyAsText()
+        }
+        mergeSetCookies(httpResponse, session)
+        val html = httpResponse.bodyAsText()
 
         // The one value that must not be guessed. A shell that says it is
         // signed out either has a dead cookie or was served to nobody in
@@ -1198,6 +1221,50 @@ object Innertube {
 
     // ---- Request plumbing ---------------------------------------------------
 
+    /**
+     * Merges any `Set-Cookie` headers from [response] into the active session
+     * cookie without clearing [channelOverride] or [scope], and notifies
+     * [onCookieUpdated] when values change.
+     */
+    private fun mergeSetCookies(response: HttpResponse, sentCookie: String) {
+        val setCookies = response.headers.getAll(HttpHeaders.SetCookie)
+        if (setCookies.isNullOrEmpty()) return
+        val updated = synchronized(cookieLock) {
+            val current = cookieBacking ?: return
+            if (current != sentCookie && sapisidFrom(current) != sapisidFrom(sentCookie)) return
+            val jar = LinkedHashMap<String, String>()
+            for (part in current.split(';')) {
+                val name = part.substringBefore('=').trim()
+                val value = part.substringAfter('=', "").trim()
+                if (name.isNotEmpty() && value.isNotEmpty()) jar[name] = value
+            }
+            var changed = false
+            for (raw in setCookies) {
+                val segments = raw.split(';')
+                val nv = segments.firstOrNull()?.trim() ?: continue
+                val eq = nv.indexOf('=')
+                if (eq <= 0) continue
+                val name = nv.substring(0, eq).trim()
+                val value = nv.substring(eq + 1).trim()
+                val isDeletion = value.isEmpty() ||
+                    segments.drop(1).any { attr ->
+                        val trimmed = attr.trim().lowercase(Locale.ROOT)
+                        trimmed == "max-age=0" || trimmed.startsWith("max-age=-")
+                    }
+                if (isDeletion) continue
+                if (jar[name] != value) {
+                    jar[name] = value
+                    changed = true
+                }
+            }
+            if (!changed) return
+            val merged = jar.entries.joinToString("; ") { (k, v) -> "$k=$v" }
+            cookieBacking = merged
+            merged
+        }
+        onCookieUpdated?.invoke(updated)
+    }
+
     private suspend fun postMusic(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -1205,6 +1272,26 @@ object Innertube {
         region: String? = currentRegion,
         /** The `hl` to ask in; the app's own language when null. */
         language: String? = null,
+        bodyExtras: JsonObjectBuilder.() -> Unit,
+    ): JsonObject {
+        return try {
+            postMusicOnce(endpoint, query, region, language, bodyExtras)
+        } catch (e: ClientRequestException) {
+            val code = e.response.status.value
+            if (cookie != null && (code == 401 || code == 403)) {
+                refreshSessionScope()
+                postMusicOnce(endpoint, query, region, language, bodyExtras)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private suspend fun postMusicOnce(
+        endpoint: String,
+        query: Map<String, String>,
+        region: String?,
+        language: String?,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val hl = language ?: currentLanguage
@@ -1215,7 +1302,8 @@ object Innertube {
         if (cookie != null) ensureSessionScope()
         val session = scope
         val clientVersion = webRemixVersion
-        val response = withRetry {
+        val sentCookie = cookie
+        val httpResponse = withRetry {
             client.post("$MUSIC_BASE/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
@@ -1231,7 +1319,7 @@ object Innertube {
                 header("X-YouTube-Client-Name", WEB_REMIX_CLIENT_ID)
                 header("X-YouTube-Client-Version", clientVersion)
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
-                cookie?.let { c ->
+                sentCookie?.let { c ->
                     header("Cookie", c)
                     // Which account in the jar, and which brand channel of it.
                     // Both were fixed at "the first one" before — see
@@ -1264,8 +1352,10 @@ object Innertube {
                         bodyExtras()
                     },
                 )
-            }.body<JsonObject>()
+            }
         }
+        sentCookie?.let { mergeSetCookies(httpResponse, it) }
+        val response = httpResponse.body<JsonObject>()
 
         if (visitorData == null) {
             visitorData = response["responseContext"]?.jsonObject

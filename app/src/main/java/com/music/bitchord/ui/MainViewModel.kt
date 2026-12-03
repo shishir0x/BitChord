@@ -535,7 +535,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lyricsChecked.value = true
     }
 
-    private val _account = MutableStateFlow<Account?>(null)
+    private val _account = MutableStateFlow<Account?>(
+        authStore.activeSession?.takeIf { authStore.isSignedIn }?.let { session ->
+            val profile = session.profiles.firstOrNull { it.profileId == session.activeProfileId }
+                ?: session.profiles.firstOrNull()
+            val name = profile?.name ?: session.name
+            if (name.isNotBlank()) {
+                Account(
+                    name = name,
+                    email = profile?.handle ?: session.email,
+                    thumbnailUrl = profile?.avatar,
+                )
+            } else {
+                null
+            }
+        },
+    )
     val account: StateFlow<Account?> = _account.asStateFlow()
 
     /**
@@ -1626,7 +1641,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadAccount() {
         val identity = listenerKey()
         viewModelScope.launch {
-            val account = YtMusicRepository.account().getOrNull()
+            val account = YtMusicRepository.account().getOrNull() ?: return@launch
             if (identity != listenerKey()) return@launch
             _account.value = account
             // A channel picked in the in-app browser arrives as ids and nothing

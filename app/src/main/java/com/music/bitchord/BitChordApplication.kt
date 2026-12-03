@@ -126,6 +126,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         authStore.cookie = restoredSession?.cookie
         Innertube.cookie = restoredSession?.cookie
+        Innertube.onCookieUpdated = { updatedCookie ->
+            authStore.cookie = updatedCookie
+            val active = authStore.activeSession
+            if (active != null && active.cookie != updatedCookie) {
+                authStore.upsertSession(active.copy(cookie = updatedCookie), activate = false)
+            }
+        }
         // Which account that cookie actually acts as. Read here rather than on
         // demand so the answer is usually in hand before the first request needs
         // it: a play registered under the wrong account is indistinguishable, to

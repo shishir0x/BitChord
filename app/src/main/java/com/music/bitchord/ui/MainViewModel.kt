@@ -49,8 +49,6 @@ import com.music.bitchord.data.model.withoutRepeatsOf
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
-import com.music.bitchord.data.model.MoodGenre
-import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -166,18 +164,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val topPicksLoading: StateFlow<Boolean> = _topPicksLoading.asStateFlow()
     private var topPicksJob: Job? = null
 
-    private val _explore = MutableStateFlow<UiState<List<MoodGenreSection>>>(UiState.Loading)
-    val explore: StateFlow<UiState<List<MoodGenreSection>>> = _explore.asStateFlow()
-
     /** The signed-in "Mixed for you" cards: My Mixes, Supermix, the mood mixes. */
     private val _mixes = MutableStateFlow<UiState<List<KeyedMix>>>(UiState.Loading)
     val mixes: StateFlow<UiState<List<KeyedMix>>> = _mixes.asStateFlow()
-
-    private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
-    val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
-
-    private val _moodGenreShelves = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val moodGenreShelves: StateFlow<UiState<List<HomeShelf>>> = _moodGenreShelves.asStateFlow()
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -1711,7 +1700,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * as one flag: a pull on Library while Home is still refreshing in the
      * background shouldn't leave the wrong tab showing a loader.
      */
-    enum class Feed { HOME, EXPLORE, LIBRARY, MIXES }
+    enum class Feed { HOME, LIBRARY, MIXES }
 
     private val _refreshing = MutableStateFlow(emptySet<Feed>())
     val refreshing: StateFlow<Set<Feed>> = _refreshing.asStateFlow()
@@ -1730,25 +1719,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             when (feed) {
                 Feed.HOME -> refreshHome(identity)
-                Feed.EXPLORE -> fetchExplore()
                 Feed.LIBRARY -> fetchLibrary(identity)
                 Feed.MIXES -> fetchMixes(identity)
             }
             _refreshing.value = _refreshing.value - feed
         }
-    }
-
-    fun loadExplore() {
-        exploreRequested = true
-        _explore.value = UiState.Loading
-        viewModelScope.launch { fetchExplore() }
-    }
-
-    private var exploreRequested = false
-
-    /** Call when the Explore tab becomes visible; loads it the first time. */
-    fun onExploreShown() {
-        if (!exploreRequested) loadExplore()
     }
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -1780,71 +1755,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A switch while this was in flight has already asked for the new
         // listener's; this answer is for someone who is no longer here.
         if (identity == listenerKey()) _mixes.value = state
-    }
-
-    private suspend fun fetchExplore() {
-        val state = YtMusicRepository.moodAndGenres().fold(
-            onSuccess = { sections ->
-                if (sections.isEmpty()) {
-                    UiState.Error(text(R.string.nothing_to_explore))
-                } else {
-                    UiState.Success(sections)
-                }
-            },
-            onFailure = { UiState.Error(it.friendly()) },
-        )
-        _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
-    }
-
-    /**
-     * Category buttons do not carry thumbnails themselves. Resolve a small
-     * number at a time from the shelves they open, so the grid gains real art
-     * without saturating the browse client or delaying the category list.
-     */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
-        viewModelScope.launch {
-            val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
-                        })
-                    }
-                }
-            }
-        }
-    }
-
-    fun openMoodGenre(item: MoodGenre) {
-        _selectedMoodGenre.value = item
-        _moodGenreShelves.value = UiState.Loading
-        viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
-                onSuccess = { shelves ->
-                    if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
-                    else UiState.Success(shelves)
-                },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-        }
-    }
-
-    fun closeMoodGenre(): Boolean {
-        if (_selectedMoodGenre.value == null) return false
-        _selectedMoodGenre.value = null
-        return true
     }
 
     /** Tapping a tab should leave any pushed page behind. */

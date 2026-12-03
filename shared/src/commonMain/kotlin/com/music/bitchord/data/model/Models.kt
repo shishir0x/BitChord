@@ -431,7 +431,6 @@ enum class PlaybackSourceType {
     SEARCH,
     HISTORY,
     REPLAY,
-    EXPLORE,
     BROWSE,
     SHARED_LINK,
     QUEUE,
@@ -601,23 +600,6 @@ private fun HomeShelf.browseKeys(): Set<String> = items.mapNotNullTo(HashSet()) 
 data class HomeFeed(
     val shelves: List<HomeShelf>,
     val continuation: String?,
-)
-
-/** One server-defined group of the buttons shown on Explore. */
-data class MoodGenreSection(
-    val title: String,
-    val items: List<MoodGenre>,
-)
-
-/** A mood or genre button and the exact browse request that it represents. */
-data class MoodGenre(
-    val title: String,
-    val browseId: String,
-    val params: String?,
-    /** First real cover from the category's playlist shelves, loaded in the background. */
-    val thumbnailUrl: String? = null,
-    /** YouTube Music's own stripe colour for the button, as ARGB; null when the button carries none. */
-    val stripeColor: Long? = null,
 )
 
 /**

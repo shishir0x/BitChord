@@ -166,20 +166,6 @@ object BitChordIcons {
      * it, and the advance is centred. So they keep the font's own optical
      * size and weight against one another at any icon size.
      */
-    val TabExplore: ImageVector by lazy {
-        fontGlyph(
-            "bc_tab_explore",
-            "M99.5 230.24Q58.5 230.24 58.5 188.24V93.24Q58.5 51.24 99.5 51.24H197.5Q238.5 51.24 238.5 93.24V188.24Q238.5 230.24 197.5 230.24Z" +
-                "M314.5 230.24Q273.5 230.24 273.5 188.24V93.24Q273.5 51.24 314.5 51.24H412.5Q453.5 51.24 453.5 93.24V188.24Q453.5 230.24 412.5 230.24Z" +
-                "M99.5 445.24Q58.5 445.24 58.5 403.24V307.24Q58.5 266.24 99.5 266.24H197.5Q238.5 266.24 238.5 307.24V403.24Q238.5 445.24 197.5 445.24Z" +
-                "M314.5 445.24Q273.5 445.24 273.5 403.24V307.24Q273.5 266.24 314.5 266.24H412.5Q453.5 266.24 453.5 307.24V403.24Q453.5 445.24 412.5 445.24Z",
-        )
-    }
-
-    /**
-     * Two units lower than the font sets it: the back card's top edge rises
-     * just past the em box, and the viewport would clip it flat.
-     */
     val TabLibrary: ImageVector by lazy {
         fontGlyph(
             "bc_tab_library",
@@ -243,32 +229,6 @@ object BitChordIcons {
                 // Handle
                 moveTo(15.9f, 15.9f)
                 lineTo(20.4f, 20.4f)
-            }
-        }.build()
-    }
-
-    val Explore: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_explore",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = stroke,
-                strokeLineWidth = STROKE,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                // Compass dial
-                moveTo(3.4f, 12f)
-                arcToRelative(8.6f, 8.6f, 0f, isMoreThanHalf = true, isPositiveArc = true, 17.2f, 0f)
-                arcToRelative(8.6f, 8.6f, 0f, isMoreThanHalf = true, isPositiveArc = true, -17.2f, 0f)
-                // Needle
-                moveTo(15.4f, 8.6f)
-                lineTo(13.6f, 13.6f)
-                lineTo(8.6f, 15.4f)
-                lineTo(10.4f, 10.4f)
-                close()
             }
         }.build()
     }

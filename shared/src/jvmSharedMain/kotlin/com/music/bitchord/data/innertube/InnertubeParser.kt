@@ -12,8 +12,6 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
-import com.music.bitchord.data.model.MoodGenre
-import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.shelfLayoutFor
@@ -231,39 +229,6 @@ object InnertubeParser {
      * The heading is localised, so it's recognised by repeating a later
      * section's button, with the English title as a backstop.
      */
-    fun parseMoodAndGenres(response: JsonObject): List<MoodGenreSection> {
-        val sections = response.o("contents")
-            .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
-            .o("tabRenderer").o("content").o("sectionListRenderer").a("contents")
-            .orEmpty()
-        val parsed = sections.mapNotNull { section ->
-            val grid = section.o("gridRenderer") ?: return@mapNotNull null
-            val title = grid.o("header").o("gridHeaderRenderer").o("title").runs()
-            val items = grid.a("items").orEmpty().mapNotNull { item ->
-                val button = item.o("musicNavigationButtonRenderer") ?: return@mapNotNull null
-                val endpoint = button.o("clickCommand").o("browseEndpoint")
-                    ?: button.o("navigationEndpoint").o("browseEndpoint")
-                    ?: return@mapNotNull null
-                val browseId = endpoint.s("browseId") ?: return@mapNotNull null
-                val label = button.o("buttonText").runs().takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-                MoodGenre(
-                    title = label,
-                    browseId = browseId,
-                    params = endpoint.s("params"),
-                    stripeColor = button.o("solid").s("leftStripeColor")?.toLongOrNull(),
-                )
-            }
-            if (title.isBlank() || items.isEmpty()) null else MoodGenreSection(title, items)
-        }
-        return parsed.filterIndexed { index, section ->
-            val later = parsed.drop(index + 1)
-                .flatMapTo(HashSet()) { it.items.map { item -> item.browseId to item.params } }
-            val shortcuts = section.items.any { (it.browseId to it.params) in later }
-            !shortcuts && !section.title.equals("For you", ignoreCase = true)
-        }
-    }
-
     /**
      * More Home shelves off a continuation response.
      *
